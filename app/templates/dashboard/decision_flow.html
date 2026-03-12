@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Решение ИИ{% endblock %}
+{% block content %}
+<section class="table-card">
+    <div class="table-head">
+        <div>
+            <h1 class="table-title">Решение ИИ</h1>
+            <p class="table-subtitle">Полная цепочка по последним анализам: рынок, вывод модели, риск-проверки и исполнение.</p>
+        </div>
+    </div>
+
+    {% if not chains %}
+    <div class="empty" style="padding: 24px 0;">Пока нет данных для отображения.</div>
+    {% endif %}
+
+    {% for item in chains %}
+    {% set signal = item.signal %}
+    {% set snapshot = item.snapshot %}
+    {% set decision = item.decision %}
+    {% set order = item.order %}
+    <article class="table-card" style="margin-top: 18px; border: 1px solid rgba(255,255,255,0.06);">
+        <div class="table-head">
+            <div>
+                <h2 class="table-title">{{ signal.symbol }}</h2>
+                <p class="table-subtitle">{{ signal.created_at.strftime('%d.%m.%Y %H:%M:%S') if signal.created_at else '' }}</p>
+            </div>
+            <div class="badge {% if signal.direction == 'BUY' %}badge-success{% elif signal.direction == 'SELL' %}badge-danger{% else %}badge-muted{% endif %}">
+                {{ direction_label(signal.direction) }} · {{ '%.0f'|format((signal.confidence or 0) * 100) }}%
+            </div>
+        </div>
+
+        <section class="grid-2">
+            <div class="panel">
+                <h3 class="panel-title">1. Рынок</h3>
+                <div class="kpi-stack">
+                    <div class="kpi-row"><span>Таймфрейм</span><strong>{{ snapshot.timeframe if snapshot else '—' }}</strong></div>
+                    <div class="kpi-row"><span>Свеча</span><strong>{{ snapshot.candle_time.strftime('%d.%m %H:%M') if snapshot and snapshot.candle_time else '—' }}</strong></div>
+                    <div class="kpi-row"><span>Цена</span><strong class="mono">{% if snapshot %}{{ '%.6f'|format(snapshot.current_price) }}{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>RSI</span><strong>{% if snapshot and snapshot.rsi is not none %}{{ '%.1f'|format(snapshot.rsi) }}{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>MACD hist</span><strong>{% if snapshot and snapshot.macd_hist is not none %}{{ '%.6f'|format(snapshot.macd_hist) }}{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>ATR</span><strong>{% if snapshot and snapshot.atr is not none %}{{ '%.6f'|format(snapshot.atr) }}{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Изм. объёма</span><strong>{% if snapshot and snapshot.volume_change_pct is not none %}{{ '%+.2f'|format(snapshot.volume_change_pct) }}%{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>ATR %</span><strong>{% if snapshot and snapshot.raw_data and snapshot.raw_data.get('indicators') and snapshot.raw_data.get('indicators').get('atr_pct') is not none %}{{ '%.4f'|format(snapshot.raw_data.get('indicators').get('atr_pct')) }}%{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Объём vs avg</span><strong>{% if snapshot and snapshot.raw_data and snapshot.raw_data.get('indicators') and snapshot.raw_data.get('indicators').get('volume_vs_avg_pct') is not none %}{{ '%+.2f'|format(snapshot.raw_data.get('indicators').get('volume_vs_avg_pct')) }}%{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Спред</span><strong>{% if snapshot and snapshot.raw_data and snapshot.raw_data.ticker and snapshot.current_price and snapshot.bid and snapshot.ask %}{{ '%.4f'|format(((snapshot.ask - snapshot.bid) / snapshot.current_price) * 100) }}%{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>OI 5m</span><strong>{% if snapshot and snapshot.raw_data and snapshot.raw_data.get('derivatives') and snapshot.raw_data.get('derivatives').get('open_interest') %}{{ '%+.2f'|format(snapshot.raw_data.get('derivatives').get('open_interest').get('change_pct_5m', 0)) }}%{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Funding</span><strong>{% if snapshot and snapshot.raw_data and snapshot.raw_data.get('derivatives') and snapshot.raw_data.get('derivatives').get('funding') %}{{ '%.5f'|format(snapshot.raw_data.get('derivatives').get('funding').get('last_rate', 0)) }}{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Crowd Buy/Sell</span><strong>{% if snapshot and snapshot.raw_data and snapshot.raw_data.get('derivatives') and snapshot.raw_data.get('derivatives').get('crowd') %}{{ '%.2f'|format(snapshot.raw_data.get('derivatives').get('crowd').get('buy_ratio', 0)) }} / {{ '%.2f'|format(snapshot.raw_data.get('derivatives').get('crowd').get('sell_ratio', 0)) }}{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>News Bias</span><strong>{% if snapshot and snapshot.raw_data and snapshot.raw_data.get('news_macro') and snapshot.raw_data.get('news_macro').get('news') %}{{ snapshot.raw_data.get('news_macro').get('news').get('bias', '—') }}{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Macro Risk</span><strong>{% if snapshot and snapshot.raw_data and snapshot.raw_data.get('news_macro') and snapshot.raw_data.get('news_macro').get('macro') %}{{ snapshot.raw_data.get('news_macro').get('macro').get('event_risk', '—') }}{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Fear &amp; Greed</span><strong>{% if snapshot and snapshot.raw_data and snapshot.raw_data.get('news_macro') and snapshot.raw_data.get('news_macro').get('macro') and snapshot.raw_data.get('news_macro').get('macro').get('fear_greed') and snapshot.raw_data.get('news_macro').get('macro').get('fear_greed').get('value') is not none %}{{ snapshot.raw_data.get('news_macro').get('macro').get('fear_greed').get('value') }} ({{ snapshot.raw_data.get('news_macro').get('macro').get('fear_greed').get('classification', '—') }}){% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>HTF</span><strong>{% if snapshot and snapshot.raw_data and snapshot.raw_data.get('higher_timeframes') %}{% for timeframe, data in snapshot.raw_data.get('higher_timeframes').items() %}{{ timeframe }}: {{ data.get('trend', 'unknown') }}{% if not loop.last %}; {% endif %}{% endfor %}{% else %}—{% endif %}</strong></div>
+                </div>
+                {% if snapshot and snapshot.raw_data and snapshot.raw_data.get('news_macro') and snapshot.raw_data.get('news_macro').get('news') and snapshot.raw_data.get('news_macro').get('news').get('headlines') %}
+                <div class="notice notice-info" style="margin-top: 12px; margin-bottom: 0;">
+                    <strong>News context:</strong><br>
+                    {% for headline in snapshot.raw_data.get('news_macro').get('news').get('headlines', []) %}
+                    {{ headline }}{% if not loop.last %}<br>{% endif %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="panel">
+                <h3 class="panel-title">2. Вывод ИИ</h3>
+                <div class="kpi-stack">
+                    <div class="kpi-row"><span>Направление</span><strong>{{ direction_label(signal.direction) }}</strong></div>
+                    <div class="kpi-row"><span>Уверенность</span><strong>{{ '%.0f'|format((signal.confidence or 0) * 100) }}%</strong></div>
+                    <div class="kpi-row"><span>Валидность</span><strong>{% if signal.is_valid %}OK{% else %}Ошибка{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Токены</span><strong class="mono">{{ signal.prompt_tokens or 0 }} / {{ signal.completion_tokens or 0 }}</strong></div>
+                    <div class="kpi-row"><span>Latency</span><strong>{{ signal.latency_ms or 0 }} ms</strong></div>
+                </div>
+                <div class="notice notice-warning" style="margin-top: 14px; margin-bottom: 0;">
+                    <strong>Обоснование:</strong><br>
+                    {{ translate_llm_text(signal.reasoning) }}
+                    {% if signal.key_factors %}
+                    <br><br><strong>Ключевые факторы:</strong>
+                    {{ translate_llm_factors(signal.key_factors)|join(', ') }}
+                    {% endif %}
+                </div>
+                {% if signal.raw_response and signal.raw_response.get('raw') is mapping and signal.raw_response.get('raw').get('regime') %}
+                <div class="table-wrap" style="margin-top: 12px;">
+                    <table>
+                        <thead>
+                        <tr><th>LLM-агент</th><th>Вывод</th><th>Комментарий</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr>
+                            <td>Regime</td>
+                            <td>{{ signal.raw_response.get('raw').get('regime', {}).get('bias', '—') }}</td>
+                            <td>{{ signal.raw_response.get('raw').get('regime', {}).get('reasoning', '—') }}</td>
+                        </tr>
+                        <tr>
+                            <td>Entry</td>
+                            <td>{{ signal.raw_response.get('raw').get('entry', {}).get('direction', '—') }}</td>
+                            <td>{{ signal.raw_response.get('raw').get('entry', {}).get('reasoning', '—') }}</td>
+                        </tr>
+                        <tr>
+                            <td>Critic</td>
+                            <td>{% if signal.raw_response.get('raw').get('critic', {}).get('allow_trade') == false %}BLOCK{% else %}ALLOW{% endif %}</td>
+                            <td>{{ signal.raw_response.get('raw').get('critic', {}).get('reasoning', '—') }}</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="grid-2" style="margin-top: 16px;">
+            <div class="panel">
+                <h3 class="panel-title">3. Риск-движок</h3>
+                {% if decision %}
+                <div class="kpi-stack">
+                    <div class="kpi-row"><span>Решение</span><strong class="{% if decision.action == 'EXECUTE' %}text-success{% else %}text-warning{% endif %}">{{ decision_action_label(decision.action) }}</strong></div>
+                    <div class="kpi-row"><span>Причина</span><strong>{{ humanize_reason(decision.reject_reason) }}</strong></div>
+                    <div class="kpi-row"><span>Сторона</span><strong>{% if decision.side %}{{ direction_label(decision.side) }}{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Setup score</span><strong>{% if decision.risk_checks and decision.risk_checks.get('setup_score') %}{{ '%.2f'|format(decision.risk_checks.get('setup_score').get('value', 0)) }} / {{ '%.2f'|format(decision.risk_checks.get('setup_score').get('threshold', 0)) }}{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Confidence gate</span><strong>{% if decision.risk_checks and decision.risk_checks.get('portfolio_selectivity') %}{{ humanize_reason(decision.risk_checks.get('portfolio_selectivity').get('reason')) }}{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Номинал</span><strong>{% if decision.position_size_usd is not none %}{{ '%.2f'|format(decision.position_size_usd) }} USDT{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Маржа</span><strong>{% if decision.risk_checks and decision.risk_checks.get('capital_allocation') and decision.risk_checks.get('capital_allocation').get('margin_used_usd') is not none %}{{ '%.2f'|format(decision.risk_checks.get('capital_allocation').get('margin_used_usd')) }} USDT{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Риск до SL</span><strong>{% if decision.risk_checks and decision.risk_checks.get('risk_budget') and decision.risk_checks.get('risk_budget').get('value') is not none %}{{ '%.2f'|format(decision.risk_checks.get('risk_budget').get('value')) }} USDT{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>SL / TP</span><strong class="mono">{% if decision.stop_loss is not none and decision.take_profit is not none %}{{ '%.6f'|format(decision.stop_loss) }} / {{ '%.6f'|format(decision.take_profit) }}{% else %}—{% endif %}</strong></div>
+                </div>
+                {% if decision.risk_checks and decision.risk_checks.get('setup_score') and decision.risk_checks.get('setup_score').get('components') %}
+                <div class="table-wrap" style="margin-top: 12px;">
+                    <table>
+                        <thead>
+                        <tr><th>Компонент score</th><th>Вклад</th></tr>
+                        </thead>
+                        <tbody>
+                        {% for component in decision.risk_checks.get('setup_score').get('components', []) %}
+                        <tr>
+                            <td>{{ component.label }}</td>
+                            <td class="{% if component.value >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(component.value) }}</td>
+                        </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+                {% if decision.risk_checks %}
+                <div class="table-wrap" style="margin-top: 12px;">
+                    <table>
+                        <thead>
+                        <tr><th>Проверка</th><th>Статус</th><th>Комментарий</th></tr>
+                        </thead>
+                        <tbody>
+                        {% for name, check in decision.risk_checks.items() %}
+                        <tr>
+                            <td>{{ risk_check_label(name) }}</td>
+                            <td>{% if check.passed %}<span class="badge badge-success">OK</span>{% else %}<span class="badge badge-danger">Блок</span>{% endif %}</td>
+                            <td>{{ humanize_reason(check.reason) }}</td>
+                        </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+                {% else %}
+                <div class="empty" style="padding: 12px 0;">Решение риска ещё не записано.</div>
+                {% endif %}
+            </div>
+
+            <div class="panel">
+                <h3 class="panel-title">4. Исполнение</h3>
+                {% if order %}
+                <div class="kpi-stack">
+                    <div class="kpi-row"><span>Статус</span><strong class="{% if order.status == 'FILLED' %}text-success{% elif order.status == 'FAILED' %}text-danger{% else %}text-warning{% endif %}">{{ order_status_label(order.status) }}</strong></div>
+                    <div class="kpi-row"><span>Режим</span><strong>{{ order.mode }}</strong></div>
+                    <div class="kpi-row"><span>Сторона</span><strong>{{ direction_label(order.side) }}</strong></div>
+                    <div class="kpi-row"><span>Плечо</span><strong>{% if order.raw_response %}{{ ((order.raw_response.get('_meta') or {}).get('leverage') or order.raw_response.get('leverage') or 1) }}x{% else %}1x{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Объём</span><strong>{% if order.filled_qty is not none %}{{ '%.8f'|format(order.filled_qty) }}{% else %}{{ '%.8f'|format(order.qty) }}{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Цена</span><strong class="mono">{% if order.filled_price is not none %}{{ '%.6f'|format(order.filled_price) }}{% elif order.price is not none %}{{ '%.6f'|format(order.price) }}{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Защита</span><strong>{% if order.raw_response and order.raw_response.get('_meta') and order.raw_response.get('_meta').get('trading_stop_response') is not none %}SL/TP на бирже{% else %}—{% endif %}</strong></div>
+                    <div class="kpi-row"><span>Ошибка</span><strong>{{ humanize_reason(order.error_message) }}</strong></div>
+                </div>
+                {% else %}
+                <div class="empty" style="padding: 12px 0;">Ордер не создавался.</div>
+                {% endif %}
+            </div>
+        </section>
+    </article>
+    {% endfor %}
+</section>
+{% endblock %}

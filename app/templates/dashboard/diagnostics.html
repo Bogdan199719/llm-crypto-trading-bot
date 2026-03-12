@@ -1,0 +1,380 @@
+{% extends "base.html" %}
+{% block title %}Диагностика{% endblock %}
+{% block content %}
+<section class="table-card">
+    <div class="table-head">
+        <div>
+            <h1 class="table-title">Strategy Diagnostics</h1>
+            <p class="table-subtitle">Метрики edge, качества сигналов и причин, которые мешают системе зарабатывать больше.</p>
+        </div>
+    </div>
+
+    <section class="metrics">
+        <article class="metric">
+            <div class="metric-label">Expectancy</div>
+            <div class="metric-value {% if headline_metrics.expectancy >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.4f'|format(headline_metrics.expectancy) }}</div>
+            <div class="metric-sub">Средний ожидаемый PnL на сделку</div>
+        </article>
+        <article class="metric">
+            <div class="metric-label">Profit Factor</div>
+            <div class="metric-value">{{ '%.2f'|format(headline_metrics.profit_factor) }}</div>
+            <div class="metric-sub">Сумма профита / сумма убытка</div>
+        </article>
+        <article class="metric">
+            <div class="metric-label">Avg Win / Loss</div>
+            <div class="metric-value">{{ '%.2f'|format(headline_metrics.avg_win) }} / {{ '%.2f'|format(headline_metrics.avg_loss) }}</div>
+            <div class="metric-sub">{{ headline_metrics.wins }} W / {{ headline_metrics.losses }} L</div>
+        </article>
+        <article class="metric">
+            <div class="metric-label">Flip-Flop Rate</div>
+            <div class="metric-value">{{ '%.1f'|format(signal_stats.flip_flop_rate) }}%</div>
+            <div class="metric-sub">Смена BUY/SELL по символу между actionable сигналами</div>
+        </article>
+    </section>
+</section>
+
+<section class="grid-2">
+    <article class="table-card">
+        <div class="table-head">
+            <div>
+                <h2 class="table-title">Signal Quality</h2>
+                <p class="table-subtitle">Насколько часто LLM даёт actionable сигналы и насколько они стабильны.</p>
+            </div>
+        </div>
+        <div class="kpi-stack">
+            <div class="kpi-row"><span>Сигналов в окне</span><strong>{{ signal_stats.total }}</strong></div>
+            <div class="kpi-row"><span>Actionable rate</span><strong>{{ '%.2f'|format(signal_stats.actionable_rate) }}%</strong></div>
+            <div class="kpi-row"><span>HOLD rate</span><strong>{{ '%.2f'|format(signal_stats.hold_rate) }}%</strong></div>
+            <div class="kpi-row"><span>Avg actionable confidence</span><strong>{{ '%.2f'|format(signal_stats.avg_actionable_confidence) }}</strong></div>
+            <div class="kpi-row"><span>BUY / SELL / HOLD</span><strong>{{ signal_stats.mix.BUY }} / {{ signal_stats.mix.SELL }} / {{ signal_stats.mix.HOLD }}</strong></div>
+        </div>
+    </article>
+
+    <article class="table-card">
+        <div class="table-head">
+            <div>
+                <h2 class="table-title">Lost Opportunities</h2>
+                <p class="table-subtitle">Какие фильтры чаще всего режут входы.</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Фильтр</th><th>Случаев</th><th>Avg setup</th><th>Avg conf</th></tr>
+                </thead>
+                <tbody>
+                {% for item in lost_opportunities %}
+                <tr>
+                    <td>{{ item.label }}</td>
+                    <td>{{ item.count }}</td>
+                    <td>{% if item.avg_setup_score is not none %}{{ '%.2f'|format(item.avg_setup_score) }}{% else %}—{% endif %}</td>
+                    <td>{% if item.avg_confidence is not none %}{{ '%.2f'|format(item.avg_confidence) }}{% else %}—{% endif %}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="empty">Недостаточно данных.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+</section>
+
+<section class="grid-2">
+    <article class="table-card">
+        <div class="table-head">
+            <div>
+                <h2 class="table-title">Position Review Styles</h2>
+                <p class="table-subtitle">Как agent ведёт открытые позиции и у каких стилей лучше итог по уже закрытым сделкам.</p>
+            </div>
+        </div>
+        {% if review_style_recommendation %}
+        <div class="status-card warning">
+            <div class="status-card-title">Style Leader</div>
+            <div class="status-card-message">{{ review_style_recommendation.message }}</div>
+        </div>
+        {% endif %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Style</th><th>Reviews</th><th>Applied</th><th>Avg conf</th><th>Closed trades</th><th>Avg closed PnL</th></tr>
+                </thead>
+                <tbody>
+                {% for row in review_style_summary %}
+                <tr>
+                    <td>{{ row.name }}</td>
+                    <td>{{ row.count }}</td>
+                    <td>{{ '%.2f'|format(row.applied_rate) }}%</td>
+                    <td>{{ '%.2f'|format(row.avg_confidence) }}</td>
+                    <td>{{ row.closed_trades }}</td>
+                    <td>{% if row.avg_closed_pnl is not none %}<span class="{% if row.avg_closed_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.avg_closed_pnl) }}</span>{% else %}—{% endif %}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty">Review history пока не накоплена.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <article class="table-card">
+        <div class="table-head">
+            <div>
+                <h2 class="table-title">Review Actions</h2>
+                <p class="table-subtitle">Какие сочетания style/action агент предлагает чаще всего и как часто они реально применяются.</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Style · Action</th><th>Reviews</th><th>Applied</th><th>Avg conf</th></tr>
+                </thead>
+                <tbody>
+                {% for row in review_action_summary %}
+                <tr>
+                    <td>{{ row.name }}</td>
+                    <td>{{ row.count }}</td>
+                    <td>{{ '%.2f'|format(row.applied_rate) }}%</td>
+                    <td>{{ '%.2f'|format(row.avg_confidence) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="empty">Данных пока нет.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+</section>
+
+<section class="table-card">
+    <div class="table-head">
+        <div>
+            <h2 class="table-title">Profile Matrix</h2>
+            <p class="table-subtitle">Безопасное сравнение decision-профилей на уже совершённых сделках. Это ориентир, а не автопереключение live-режима.</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr><th>Профиль</th><th>Min conf</th><th>Min setup</th><th>Сделок</th><th>WR</th><th>Exp</th><th>PF</th><th>Total PnL</th></tr>
+            </thead>
+            <tbody>
+            {% for row in profile_matrix %}
+            <tr>
+                <td>{{ row.name }}</td>
+                <td>{{ '%.2f'|format(row.min_confidence) }}</td>
+                <td>{{ '%.2f'|format(row.min_setup_score) }}</td>
+                <td>{{ row.total }}</td>
+                <td>{{ '%.2f'|format(row.win_rate) }}%</td>
+                <td class="{% if row.expectancy >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.3f'|format(row.expectancy) }}</td>
+                <td>{{ '%.2f'|format(row.profit_factor) }}</td>
+                <td class="{% if row.total_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.total_pnl) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="empty">Недостаточно истории для сравнения профилей.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="table-card">
+    <div class="table-head">
+        <div>
+            <h2 class="table-title">Shadow Profiles</h2>
+            <p class="table-subtitle">Реальные shadow-traces, сохранённые по последним snapshot без влияния на live-исполнение.</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr><th>Профиль</th><th>Shadow rows</th><th>Approval rate</th><th>Avg conf</th><th>Avg setup</th></tr>
+            </thead>
+            <tbody>
+            {% for row in shadow_profiles %}
+            <tr>
+                <td>{{ row.name }}</td>
+                <td>{{ row.count }}</td>
+                <td>{{ '%.2f'|format(row.approval_rate) }}%</td>
+                <td>{{ '%.2f'|format(row.avg_confidence) }}</td>
+                <td>{{ '%.2f'|format(row.avg_setup_score) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty">Shadow traces пока не накоплены.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="table-card">
+    <div class="table-head">
+        <div>
+            <h2 class="table-title">Shadow Attribution</h2>
+            <p class="table-subtitle">Какие shadow-профили выглядели бы сильнее именно на сопоставимых закрытых сделках, а не только по approval rate.</p>
+        </div>
+    </div>
+    {% if shadow_recommendation %}
+    <div class="status-card warning">
+        <div class="status-card-title">Текущий лидер</div>
+        <div class="status-card-message">{{ shadow_recommendation.message }}</div>
+    </div>
+    {% endif %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr><th>Профиль</th><th>Comparable</th><th>Coverage</th><th>WR</th><th>Exp</th><th>PF</th><th>PnL</th><th>Captured W</th><th>Avoided L</th><th>Best fit</th></tr>
+            </thead>
+            <tbody>
+            {% for row in shadow_attribution %}
+            <tr>
+                <td>{{ row.name }}</td>
+                <td>{{ row.comparable }}</td>
+                <td>{{ '%.2f'|format(row.coverage_rate) }}%</td>
+                <td>{{ '%.2f'|format(row.win_rate) }}%</td>
+                <td class="{% if row.expectancy >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.3f'|format(row.expectancy) }}</td>
+                <td>{{ '%.2f'|format(row.profit_factor) }}</td>
+                <td class="{% if row.total_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.total_pnl) }}</td>
+                <td>{{ row.captured_winners }}</td>
+                <td>{{ row.avoided_losers }}</td>
+                <td>{{ row.top_symbol }} · {{ row.top_regime }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="10" class="empty">Пока недостаточно shadow history для attribution.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="grid-3">
+    <article class="table-card">
+        <div class="table-head">
+            <h2 class="table-title">By Side</h2>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Сторона</th><th>Сделок</th><th>WR</th><th>Exp</th><th>PF</th></tr>
+                </thead>
+                <tbody>
+                {% for row in by_side %}
+                <tr>
+                    <td>{{ row.name }}</td>
+                    <td>{{ row.total }}</td>
+                    <td>{{ '%.2f'|format(row.win_rate) }}%</td>
+                    <td class="{% if row.expectancy >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.3f'|format(row.expectancy) }}</td>
+                    <td>{{ '%.2f'|format(row.profit_factor) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Недостаточно данных.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <article class="table-card">
+        <div class="table-head">
+            <h2 class="table-title">By Regime</h2>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Режим</th><th>Сделок</th><th>WR</th><th>Exp</th><th>PnL</th></tr>
+                </thead>
+                <tbody>
+                {% for row in by_regime %}
+                <tr>
+                    <td>{{ row.name }}</td>
+                    <td>{{ row.total }}</td>
+                    <td>{{ '%.2f'|format(row.win_rate) }}%</td>
+                    <td class="{% if row.expectancy >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.3f'|format(row.expectancy) }}</td>
+                    <td class="{% if row.total_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.total_pnl) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Недостаточно данных.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <article class="table-card">
+        <div class="table-head">
+            <h2 class="table-title">Reject Drivers</h2>
+        </div>
+        <div class="reject-strip">
+            {% for item in reject_summary %}
+            <div class="reject-chip">
+                <div class="reject-chip-title">{{ item.label }}</div>
+                <div class="reject-chip-count">{{ item.count }}</div>
+                <div class="reject-chip-note">{{ item.sample_reason }}</div>
+            </div>
+            {% else %}
+            <div class="empty">Нет свежих отклонений.</div>
+            {% endfor %}
+        </div>
+    </article>
+</section>
+
+<section class="grid-2">
+    <article class="table-card">
+        <div class="table-head">
+            <h2 class="table-title">By Symbol</h2>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Символ</th><th>Сделок</th><th>WR</th><th>Exp</th><th>PnL</th></tr>
+                </thead>
+                <tbody>
+                {% for row in by_symbol %}
+                <tr>
+                    <td class="mono">{{ row.name }}</td>
+                    <td>{{ row.total }}</td>
+                    <td>{{ '%.2f'|format(row.win_rate) }}%</td>
+                    <td class="{% if row.expectancy >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.3f'|format(row.expectancy) }}</td>
+                    <td class="{% if row.total_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.total_pnl) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Недостаточно данных.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <article class="table-card">
+        <div class="table-head">
+            <h2 class="table-title">Recent Reviews</h2>
+        </div>
+        <div class="mini-log-list">
+            {% for item in recent_reviews %}
+            <div class="mini-log-item">
+                <div><span class="mono">{{ item.symbol }}</span> · {{ item.style }} · {{ item.action }}{% if item.applied_action %} → {{ item.applied_action }}{% endif %}</div>
+                <div class="mini-log-meta">{{ '%.2f'|format(item.confidence) }} · {{ item.reasoning[:120] }}</div>
+                <div class="mini-log-meta">{{ item.created_at.strftime('%d.%m %H:%M') if item.created_at else '' }}</div>
+            </div>
+            {% else %}
+            <div class="empty">Недавних review-решений нет.</div>
+            {% endfor %}
+        </div>
+    </article>
+</section>
+
+<section class="table-card">
+    <div class="table-head">
+        <h2 class="table-title">Recent Rejections</h2>
+    </div>
+    <div class="mini-log-list">
+        {% for item in recent_rejects %}
+        <div class="mini-log-item">
+            <div><span class="mono">{{ item.symbol }}</span> · {{ item.primary_reason }}</div>
+            <div class="mini-log-meta">{{ item.created_at.strftime('%d.%m %H:%M') if item.created_at else '' }}</div>
+        </div>
+        {% else %}
+        <div class="empty">Недавних отклонений нет.</div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

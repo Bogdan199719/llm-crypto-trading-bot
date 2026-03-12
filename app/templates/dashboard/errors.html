@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Ошибки{% endblock %}
+{% block content %}
+<section class="table-card">
+    <div class="table-head">
+        <div>
+            <h1 class="table-title">Журнал ошибок</h1>
+            <p class="table-subtitle">Последние ошибки по компонентам системы. Используйте для диагностики и проверки регрессий.</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr>
+                <th>Компонент</th>
+                <th>Тип</th>
+                <th>Сообщение</th>
+                <th>Символ</th>
+                <th>Время</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for e in errors %}
+            <tr>
+                <td>{{ e.component }}</td>
+                <td class="text-danger">{{ e.error_type }}</td>
+                <td>{{ e.message[:220] }}</td>
+                <td class="mono">{{ e.symbol or '--' }}</td>
+                <td>{{ e.created_at.strftime('%d.%m %H:%M') if e.created_at else '' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty">Ошибок пока нет.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

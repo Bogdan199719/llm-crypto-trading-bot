@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Настройки{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="hero-card">
+        <span class="badge badge-muted">Runtime-настройки</span>
+        <h1 class="hero-title">Настройки без правки кода</h1>
+        <p class="hero-copy">
+            Здесь можно менять торговые пары, интервал запуска, параметры риска и индикаторы.
+            Изменения применяются из базы и не требуют ручного редактирования Python-файлов.
+        </p>
+    </div>
+    <aside class="panel">
+        <h2 class="panel-title">Текущий режим</h2>
+        <div class="kpi-stack">
+            <div class="kpi-row"><span>Режим</span><strong>{{ bot_state.mode if bot_state else 'N/A' }}</strong></div>
+            <div class="kpi-row"><span>Пауза</span><strong>{% if bot_state and bot_state.is_paused %}Да{% else %}Нет{% endif %}</strong></div>
+            <div class="kpi-row"><span>Защитный режим</span><strong>{% if bot_state and bot_state.is_safe_mode %}Включён{% else %}Выключен{% endif %}</strong></div>
+        </div>
+    </aside>
+</section>
+
+{% if request.query_params.get('saved') == '1' %}
+<div class="notice notice-success">Настройки сохранены. Если менялись пары или интервал, задачи планировщика уже пересобраны.</div>
+{% endif %}
+{% if error %}
+<div class="notice notice-error">{{ error }}</div>
+{% endif %}
+
+<form method="post" action="/web/dashboard/settings" class="settings-grid">
+    {% for section, rows in sections.items() %}
+    <section class="panel">
+        <h2 class="panel-title">{{ section }}</h2>
+        <div class="setting-row">
+            {% for item in rows %}
+            <article class="setting-card">
+                <h3>{{ item.label }}</h3>
+                <div class="setting-meta">{{ item.description }}</div>
+                {% if item.field_type == 'boolean' %}
+                <select name="{{ item.key }}">
+                    <option value="true" {% if item.value == 'true' %}selected{% endif %}>true</option>
+                    <option value="false" {% if item.value == 'false' %}selected{% endif %}>false</option>
+                </select>
+                {% else %}
+                <input name="{{ item.key }}" value="{{ item.value }}">
+                {% endif %}
+                <label class="reset-row">
+                    <input type="checkbox" name="reset_{{ item.key }}" value="1">
+                    Сбросить override и вернуться к значению из `.env`
+                </label>
+                {% if item.is_overridden %}<span class="badge badge-success">Переопределено в базе</span>{% else %}<span class="badge badge-muted">Берётся из `.env`</span>{% endif %}
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endfor %}
+
+    <div style="grid-column: 1 / -1;" class="actions-row">
+        <button type="submit" class="button button-primary">Сохранить настройки</button>
+        <a class="button button-secondary" href="/web/dashboard">Вернуться на обзор</a>
+    </div>
+</form>
+{% endblock %}

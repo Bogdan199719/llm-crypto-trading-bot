@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% block title %}Обзор{% endblock %}
+
+{% block content %}
+<section class="hero hero-dashboard">
+    <div class="hero-card">
+        <div class="hero-head">
+            <div>
+                <span class="badge {% if bot_state and bot_state.mode == 'LIVE' %}badge-live{% elif bot_state and bot_state.mode == 'PAPER' %}badge-paper{% else %}badge-dry{% endif %}">
+                    {% if bot_state and bot_state.mode == 'LIVE' %}LIVE{% elif bot_state and bot_state.mode == 'PAPER' %}Тестнет{% else %}Демо{% endif %}
+                </span>
+                <h1 class="hero-title hero-title-compact">Панель управления</h1>
+                <p class="hero-copy">Сначала видно, что бот может торговать сейчас, почему он не вошёл или вошёл, и где ограничение по риску или депозиту.</p>
+            </div>
+            <a class="button button-secondary" href="/web/dashboard/settings">Настройки</a>
+        </div>
+        <div class="segment-group">
+            <button class="button {% if bot_state and bot_state.mode == 'DRY_RUN' %}button-primary{% else %}button-secondary{% endif %}" onclick="changeMode('DRY_RUN')">Демо</button>
+            <button class="button {% if bot_state and bot_state.mode == 'PAPER' %}button-warning{% else %}button-secondary{% endif %}" onclick="changeMode('PAPER')">Тестнет</button>
+            <button class="button {% if bot_state and bot_state.mode == 'LIVE' %}button-danger{% else %}button-secondary{% endif %}" onclick="changeMode('LIVE')">LIVE</button>
+        </div>
+        <div class="quick-actions">
+            <button class="button button-secondary" onclick="controlAction('pause')">Пауза</button>
+            <button class="button button-success" onclick="controlAction('resume')">Продолжить</button>
+            <button class="button button-secondary" onclick="controlAction('safe-mode')">Включить защиту</button>
+            <button class="button button-secondary" onclick="controlAction('safe-mode-disable')">Выключить защиту</button>
+        </div>
+    </div>
+
+    <aside class="panel">
+        <h2 class="panel-title">Ключевое состояние</h2>
+        <div class="kpi-stack">
+            <div class="kpi-row"><span>Статус</span><strong id="heartbeat-status" class="{% if heartbeat_ok %}text-success{% else %}text-danger{% endif %}">{% if heartbeat_ok %}Онлайн{% else %}Нет сигнала{% endif %}{% if heartbeat_age is not none %} · {{ heartbeat_age }} сек{% endif %}</strong></div>
+            <div class="kpi-row"><span>Баланс USDT</span><strong>{{ '%.2f'|format(balance_usdt) }}</strong></div>
+            <div class="kpi-row"><span>Рабочий universe</span><strong>{{ runtime_settings.TRADING_PAIRS|length }} пар</strong></div>
+            <div class="kpi-row"><span>Открыто позиций</span><strong>{{ positions|length }} / {{ effective_max_positions }}</strong></div>
+            <div class="kpi-row"><span>Свободно слотов</span><strong>{{ open_slots }}</strong></div>
+            <div class="kpi-row"><span>Bybit</span><strong>{% if runtime_settings.BYBIT_TESTNET %}Тестнет{% else %}Реальный контур{% endif %}</strong></div>
+        </div>
+    </aside>
+</section>
+
+<section class="metrics">
+    <article class="metric">
+        <div class="metric-label">Закрытые сделки</div>
+        <div class="metric-value">{{ total_trades }}</div>
+        <div class="metric-sub">Win rate {{ '%.1f'|format(win_rate) }}%</div>
+    </article>
+    <article class="metric">
+        <div class="metric-label">PnL</div>
+        <div class="metric-value {% if total_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(total_pnl) }} USDT</div>
+        <div class="metric-sub">По закрытым сделкам</div>
+    </article>
+    <article class="metric">
+        <div class="metric-label">Дневной убыток</div>
+        <div class="metric-value {% if bot_state and bot_state.daily_loss_usd > 0 %}text-danger{% else %}text-success{% endif %}">{{ '%+.2f'|format(bot_state.daily_loss_usd if bot_state else 0) }} USDT</div>
+        <div class="metric-sub">Лимит {{ '%.2f'|format(runtime_settings.LIVE_MAX_DAILY_LOSS_PCT * 100 if bot_state and bot_state.mode == 'LIVE' else runtime_settings.MAX_DAILY_LOSS_PCT * 100) }}%</div>
+    </article>
+    <article class="metric">
+        <div class="metric-label">LLM бюджет 24ч</div>
+        <div class="metric-value">{{ '%.1f'|format(llm_budget_used_pct) }}%</div>
+        <div class="metric-sub">${{ '%.4f'|format(llm_cost_24h_usd) }} / {{ '%.2f'|format(runtime_settings.LLM_MAX_DAILY_COST_USD) if runtime_settings.LLM_MAX_DAILY_COST_USD > 0 else '∞' }}</div>
+    </article>
+</section>
+
+<section class="grid-2 dashboard-main-grid">
+    <article class="table-card table-card-emphasis">
+        <div class="table-head">
+            <div>
+                <h2 class="table-title">Рынок для торговли сейчас</h2>
+                <p class="table-subtitle">Бот показывает лучшие исполнимые пары под текущий баланс, спред и движение.</p>
+            </div>
+            <a class="button button-secondary small" href="/web/dashboard/settings">Параметры universe</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>#</th><th>Пара</th><th>Score</th><th>24ч</th><th>Запас</th><th>Почему в списке</th></tr>
+                </thead>
+                <tbody>
+                {% for item in universe_candidates %}
+                <tr>
+                    <td>{{ item.rank }}</td>
+                    <td class="mono">{{ item.symbol }}</td>
+                    <td><strong>{{ '%.2f'|format(item.score) }}</strong></td>
+                    <td class="{% if item.change_pct >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(item.change_pct) }}%</td>
+                    <td>{{ '%.2f'|format(item.execution_headroom) }}x</td>
+                    <td>{{ item.reason }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty">Universe пока не рассчитан.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="mini-note-list">
+            <div><strong>Сейчас торгуются:</strong> <span class="mono">{{ runtime_settings.TRADING_PAIRS|join(', ') }}</span></div>
+            <div><strong>Логика:</strong> исполнимость под счёт, спред, объём и локальное движение.</div>
+        </div>
+    </article>
+
+    <article class="table-card">
+        <div class="table-head">
+            <div>
+                <h2 class="table-title">Последний цикл</h2>
+                <p class="table-subtitle">Один блок вместо россыпи телеметрии.</p>
+            </div>
+            <a class="button button-secondary small" href="/web/dashboard/decision-flow">Разобрать решение</a>
+        </div>
+        <div class="kpi-stack">
+            <div class="kpi-row">
+                <span>LLM сигнал</span>
+                <strong class="{% if latest_signal and latest_signal.direction == 'BUY' %}text-success{% elif latest_signal and latest_signal.direction == 'SELL' %}text-danger{% else %}text-muted{% endif %}">
+                    {% if latest_signal %}{{ direction_label(latest_signal.direction) }} · {{ '%.0f'|format((latest_signal.confidence or 0) * 100) }}%{% else %}Нет данных{% endif %}
+                </strong>
+            </div>
+            <div class="kpi-row">
+                <span>Решение риска</span>
+                <strong class="{% if latest_decision and latest_decision.action == 'EXECUTE' %}text-success{% else %}text-warning{% endif %}">
+                    {% if latest_decision %}{{ decision_action_label(latest_decision.action) }}{% else %}Нет данных{% endif %}
+                </strong>
+            </div>
+            <div class="kpi-row">
+                <span>Setup score</span>
+                <strong>
+                    {% if latest_decision and latest_decision.risk_checks and latest_decision.risk_checks.get('setup_score') %}
+                        {{ '%.2f'|format(latest_decision.risk_checks.get('setup_score').get('value', 0)) }}
+                        / {{ '%.2f'|format(latest_decision.risk_checks.get('setup_score').get('threshold', 0)) }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </strong>
+            </div>
+            <div class="kpi-row">
+                <span>Исполнение</span>
+                <strong class="{% if latest_order and latest_order.status == 'FILLED' %}text-success{% elif latest_order and latest_order.status == 'FAILED' %}text-danger{% else %}text-muted{% endif %}">
+                    {% if latest_order %}{{ order_status_label(latest_order.status) }}{% else %}Ордер не создавался{% endif %}
+                </strong>
+            </div>
+            <div class="kpi-row">
+                <span>Главная причина</span>
+                <strong>
+                    {% if latest_decision and latest_decision.reject_reason %}
+                        {{ humanize_reason(latest_decision.reject_reason) }}
+                    {% elif latest_order and latest_order.error_message %}
+                        {{ humanize_reason(latest_order.error_message) }}
+                    {% elif latest_trade %}
+                        Сделка открыта: {{ latest_trade.symbol }} {{ direction_label(latest_trade.side) }}
+                    {% else %}
+                        Без ошибки
+                    {% endif %}
+                </strong>
+            </div>
+        </div>
+        {% if latest_signal and latest_signal.reasoning %}
+        <div class="notice notice-warning compact-notice">
+            <strong>Почему ИИ так решил:</strong> {{ translate_llm_text(latest_signal.reasoning) }}
+            {% if latest_signal.key_factors %}
+            <br><strong>Факторы:</strong> {{ translate_llm_factors(latest_signal.key_factors)|join(', ') }}
+            {% endif %}
+        </div>
+        {% endif %}
+    </article>
+</section>
+
+<section class="grid-2">
+    <article class="table-card">
+        <div class="table-head">
+            <div>
+                <h2 class="table-title">Открытые позиции</h2>
+                <p class="table-subtitle">Только то, что нужно видеть сразу.</p>
+            </div>
+            <a class="button button-secondary small" href="/web/dashboard/positions">Все позиции</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Пара</th><th>Сторона</th><th>Вход</th><th>PnL</th></tr>
+                </thead>
+                <tbody>
+                {% for p in positions[:5] %}
+                <tr>
+                    <td class="mono">{{ p.symbol }}</td>
+                    <td class="{% if p.side == 'BUY' %}text-success{% else %}text-danger{% endif %}">{{ p.side }}</td>
+                    <td class="mono">{{ '%.4f'|format(p.entry_price) }}</td>
+                    <td class="mono {% if p.unrealized_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(p.unrealized_pnl) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="empty">Открытых позиций нет.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <article class="table-card">
+        <div class="table-head">
+            <div>
+                <h2 class="table-title">Операционный статус</h2>
+                <p class="table-subtitle">Короткая сводка без перегруза.</p>
+            </div>
+        </div>
+        <div class="kpi-stack">
+            <div class="kpi-row">
+                <span>Синхронизация позиций</span>
+                <strong class="{% if position_sync.is_synced %}text-success{% else %}text-danger{% endif %}">
+                    {% if position_sync.is_synced %}OK{% else %}Mismatch{% endif %}
+                </strong>
+            </div>
+            <div class="kpi-row"><span>Scheduler jobs</span><strong>{{ jobs|length }}</strong></div>
+            <div class="kpi-row"><span>Свеча / цикл</span><strong>{{ runtime_settings.CANDLE_TIMEFRAME }} / {{ runtime_settings.SCHEDULE_INTERVAL_MINUTES }} мин</strong></div>
+            <div class="kpi-row"><span>Пауза</span><strong>{% if bot_state and bot_state.is_paused %}Да{% else %}Нет{% endif %}</strong></div>
+            <div class="kpi-row"><span>Safe mode</span><strong>{% if bot_state and bot_state.is_safe_mode %}Да{% else %}Нет{% endif %}</strong></div>
+            <div class="kpi-row"><span>Последние сигналы</span><strong>{{ signals|length }}</strong></div>
+        </div>
+        {% if position_sync.missing_in_db or position_sync.missing_on_exchange %}
+        <div class="notice notice-error compact-notice">
+            <strong>Нужна проверка синхронизации.</strong>
+            {% if position_sync.missing_in_db %}<br>На бирже есть, в БД нет: <span class="mono">{{ position_sync.missing_in_db|join(', ') }}</span>{% endif %}
+            {% if position_sync.missing_on_exchange %}<br>В БД есть, на бирже нет: <span class="mono">{{ position_sync.missing_on_exchange|join(', ') }}</span>{% endif %}
+        </div>
+        {% endif %}
+    </article>
+</section>
+
+<section class="grid-2 dashboard-secondary-grid">
+    <article class="table-card">
+        <div class="table-head">
+            <div>
+                <h2 class="table-title">Почему бот не вошёл</h2>
+                <p class="table-subtitle">По последним отклонённым решениям.</p>
+            </div>
+        </div>
+        <div class="reject-strip">
+            {% for item in reject_summary %}
+            <div class="reject-chip">
+                <div class="reject-chip-title">{{ item.label }}</div>
+                <div class="reject-chip-count">{{ item.count }}</div>
+                <div class="reject-chip-note">{{ item.sample_reason }}</div>
+            </div>
+            {% else %}
+            <div class="empty">Недавних отклонений почти нет.</div>
+            {% endfor %}
+        </div>
+        {% if recent_rejects %}
+        <div class="mini-log-list" style="margin-top: 14px;">
+            {% for item in recent_rejects %}
+            <div class="mini-log-item">
+                <div><span class="mono">{{ item.symbol }}</span> · {{ item.primary_reason }}</div>
+                <div class="mini-log-meta">{{ item.created_at.strftime('%d.%m %H:%M') if item.created_at else '' }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </article>
+
+    <article class="table-card">
+        <div class="table-head">
+            <h2 class="table-title">Последние сигналы</h2>
+            <a class="button button-secondary small" href="/web/dashboard/signals">Все</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Пара</th><th>Сигнал</th><th>Уверенность</th><th>Время</th></tr>
+                </thead>
+                <tbody>
+                {% for s in signals[:4] %}
+                <tr>
+                    <td class="mono">{{ s.symbol }}</td>
+                    <td class="{% if s.direction == 'BUY' %}text-success{% elif s.direction == 'SELL' %}text-danger{% else %}text-muted{% endif %}">{{ direction_label(s.direction) }}</td>
+                    <td>{{ '%.0f'|format((s.confidence or 0) * 100) }}%</td>
+                    <td>{{ s.created_at.strftime('%d.%m %H:%M') if s.created_at else '' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="empty">Пока пусто.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <article class="table-card">
+        <div class="table-head">
+            <h2 class="table-title">История и ошибки</h2>
+            <a class="button button-secondary small" href="/web/dashboard/errors">Журнал</a>
+        </div>
+        <div class="mini-log-list">
+            {% for event in events[:4] %}
+            <div class="mini-log-item">
+                <div>{{ event.description or event.event_type }}</div>
+                <div class="mini-log-meta">{{ event.created_at.strftime('%d.%m %H:%M') if event.created_at else '' }} · {{ event.actor }}</div>
+            </div>
+            {% endfor %}
+            {% for error in errors[:2] %}
+            <div class="mini-log-item danger">
+                <div>{{ error.message or error.error_type }}</div>
+                <div class="mini-log-meta">{{ error.created_at.strftime('%d.%m %H:%M') if error.created_at else '' }}</div>
+            </div>
+            {% endfor %}
+            {% if not events and not errors %}
+            <div class="empty">Журнал пока пуст.</div>
+            {% endif %}
+        </div>
+    </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function changeMode(mode) {
+    const response = await fetch('/web/control/mode', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({mode})
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        alert(error.detail || 'Не удалось изменить режим');
+        return;
+    }
+    window.location.reload();
+}
+
+async function controlAction(action) {
+    const response = await fetch(`/web/control/${action}`, {method: 'POST'});
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        alert(error.detail || 'Не удалось выполнить действие');
+        return;
+    }
+    window.location.reload();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Аналитика{% endblock %}
+{% block content %}
+<section class="table-card">
+    <div class="table-head">
+        <div>
+            <h1 class="table-title">Аналитика качества сигналов</h1>
+            <p class="table-subtitle">Сводка по закрытым сделкам: confidence buckets, market regime и результативность по символам.</p>
+        </div>
+    </div>
+
+    <section class="metrics">
+        <article class="metric">
+            <div class="metric-label">Закрытые сделки</div>
+            <div class="metric-value">{{ total_closed }}</div>
+            <div class="metric-sub">Окно анализа: до 500 последних</div>
+        </article>
+        <article class="metric">
+            <div class="metric-label">Общий PnL</div>
+            <div class="metric-value {% if total_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(total_pnl) }} USDT</div>
+            <div class="metric-sub">По закрытым сделкам</div>
+        </article>
+        <article class="metric">
+            <div class="metric-label">Win Rate</div>
+            <div class="metric-value">{{ '%.2f'|format(win_rate) }}%</div>
+            <div class="metric-sub">{{ wins }} W / {{ losses }} L</div>
+        </article>
+    </section>
+
+    <div class="table-wrap" style="margin-top: 18px;">
+        <table>
+            <thead>
+            <tr><th colspan="{{ setup_score_weights|length }}">Текущие веса Setup Score</th></tr>
+            </thead>
+            <tbody>
+            <tr>
+                {% for row in setup_score_weights %}
+                <td><strong>{{ row.label }}</strong><br><span class="mono">{{ '%.2f'|format(row.value) }}</span></td>
+                {% endfor %}
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="grid-2">
+    <article class="table-card">
+        <div class="table-head">
+            <div>
+                <h2 class="table-title">По Confidence</h2>
+                <p class="table-subtitle">Помогает понять, полезен ли confidence LLM на практике.</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Bucket</th><th>Сделок</th><th>Win rate</th><th>Avg PnL</th><th>Total PnL</th></tr>
+                </thead>
+                <tbody>
+                {% for row in analytics.confidence %}
+                <tr>
+                    <td>{{ row.name }}</td>
+                    <td>{{ row.trades }}</td>
+                    <td>{{ '%.2f'|format(row.win_rate) }}%</td>
+                    <td class="{% if row.avg_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.avg_pnl) }}</td>
+                    <td class="{% if row.total_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.total_pnl) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Закрытых сделок пока недостаточно.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <article class="table-card">
+        <div class="table-head">
+            <div>
+                <h2 class="table-title">По Setup Score</h2>
+                <p class="table-subtitle">Показывает, как composite score связан с реальным PnL и win rate.</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Bucket</th><th>Сделок</th><th>Win rate</th><th>Avg PnL</th><th>Total PnL</th></tr>
+                </thead>
+                <tbody>
+                {% for row in analytics.setup_score %}
+                <tr>
+                    <td>{{ row.name }}</td>
+                    <td>{{ row.trades }}</td>
+                    <td>{{ '%.2f'|format(row.win_rate) }}%</td>
+                    <td class="{% if row.avg_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.avg_pnl) }}</td>
+                    <td class="{% if row.total_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.total_pnl) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Закрытых сделок пока недостаточно.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+</section>
+
+<section class="grid-2">
+    <article class="table-card">
+        <div class="table-head">
+            <div>
+                <h2 class="table-title">По Regime</h2>
+                <p class="table-subtitle">Показывает, в каких режимах рынка стратегия даёт лучший результат.</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Regime</th><th>Сделок</th><th>Win rate</th><th>Avg PnL</th><th>Total PnL</th></tr>
+                </thead>
+                <tbody>
+                {% for row in analytics.regime %}
+                <tr>
+                    <td>{{ row.name }}</td>
+                    <td>{{ row.trades }}</td>
+                    <td>{{ '%.2f'|format(row.win_rate) }}%</td>
+                    <td class="{% if row.avg_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.avg_pnl) }}</td>
+                    <td class="{% if row.total_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.total_pnl) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Закрытых сделок пока недостаточно.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+</section>
+
+<section class="table-card">
+    <div class="table-head">
+        <div>
+            <h2 class="table-title">По Компонентам Setup Score</h2>
+            <p class="table-subtitle">Показывает, какие факторы в плюсе или в минусе чаще сопровождают хорошие и плохие сделки.</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr><th>Компонент</th><th>Знак</th><th>Сделок</th><th>Avg вклад</th><th>Win rate</th><th>Avg PnL</th><th>Total PnL</th></tr>
+            </thead>
+            <tbody>
+            {% for row in analytics.setup_components %}
+            <tr>
+                <td>{{ row.name }}</td>
+                <td>{% if row.sign == 'positive' %}<span class="badge badge-success">Плюс</span>{% else %}<span class="badge badge-danger">Минус</span>{% endif %}</td>
+                <td>{{ row.trades }}</td>
+                <td class="{% if row.avg_contribution >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.avg_contribution) }}</td>
+                <td>{{ '%.2f'|format(row.win_rate) }}%</td>
+                <td class="{% if row.avg_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.avg_pnl) }}</td>
+                <td class="{% if row.total_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.total_pnl) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="empty">Компонентная статистика появится после нескольких закрытых сделок с новым score breakdown.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="table-card">
+    <div class="table-head">
+        <div>
+            <h2 class="table-title">Статус Перенастройки</h2>
+            <p class="table-subtitle">Простой вывод по текущей статистике без необходимости разбирать таблицы вручную.</p>
+        </div>
+    </div>
+    <div class="notice {% if setup_score_status.level == 'success' %}notice-success{% elif setup_score_status.level == 'warning' %}notice-warning{% else %}notice-info{% endif %}" style="margin-bottom: 0;">
+        <strong>{{ setup_score_status.title }}</strong><br>
+        {{ setup_score_status.message }}
+        {% for line in setup_score_status.highlights %}
+        <br>{{ line }}
+        {% endfor %}
+    </div>
+</section>
+
+<section class="table-card">
+    <div class="table-head">
+        <div>
+            <h2 class="table-title">По Символам</h2>
+            <p class="table-subtitle">Позволяет отделить рабочие пары от шумных и слабых инструментов.</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr><th>Символ</th><th>Сделок</th><th>Win rate</th><th>Avg PnL</th><th>Total PnL</th></tr>
+            </thead>
+            <tbody>
+            {% for row in analytics.symbol %}
+            <tr>
+                <td class="mono">{{ row.name }}</td>
+                <td>{{ row.trades }}</td>
+                <td>{{ '%.2f'|format(row.win_rate) }}%</td>
+                <td class="{% if row.avg_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.avg_pnl) }}</td>
+                <td class="{% if row.total_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(row.total_pnl) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty">Закрытых сделок пока недостаточно.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

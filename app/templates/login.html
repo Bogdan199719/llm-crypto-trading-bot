@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="login-shell">
+    <section class="login-card">
+        <div class="brand login-brand">
+            <div class="brand-mark">B</div>
+            <div>
+                <div class="brand-title">Bybit Bot</div>
+                <div class="brand-subtitle">Вход в панель управления</div>
+            </div>
+        </div>
+
+        <h1 class="login-title">Вход</h1>
+
+        {% if error %}
+        <div class="notice notice-error">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" action="/web/login" class="form-grid">
+            <div class="field">
+                <label for="username">Логин</label>
+                <input id="username" type="text" name="username" value="{{ last_username }}" autocomplete="username" required>
+            </div>
+            <div class="field">
+                <label for="password">Пароль</label>
+                <input id="password" type="password" name="password" autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="button button-primary button-block">Войти</button>
+        </form>
+    </section>
+</div>
+</body>
+</html>

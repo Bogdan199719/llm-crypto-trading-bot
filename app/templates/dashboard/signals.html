@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Сигналы{% endblock %}
+{% block content %}
+<section class="table-card">
+    <div class="table-head">
+        <div>
+            <h1 class="table-title">Последние сигналы ИИ</h1>
+            <p class="table-subtitle">Проверяйте направление, уверенность и краткое обоснование модели.</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr>
+                <th>Пара</th>
+                <th>Направление</th>
+                <th>Уверенность</th>
+                <th>Валидность</th>
+                <th>Обоснование</th>
+                <th>Время</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for s in signals %}
+            <tr>
+                <td class="mono">{{ s.symbol }}</td>
+                <td class="{% if s.direction == 'BUY' %}text-success{% elif s.direction == 'SELL' %}text-danger{% else %}text-muted{% endif %}">{{ direction_label(s.direction) }}</td>
+                <td>{{ '%.0f'|format((s.confidence or 0) * 100) }}%</td>
+                <td>{% if s.is_valid %}<span class="badge badge-success">OK</span>{% else %}<span class="badge badge-danger">Ошибка</span>{% endif %}</td>
+                <td>
+                    {{ translate_llm_text((s.reasoning or '')[:180]) }}
+                    {% if s.key_factors %}
+                    <div class="table-subtitle" style="margin-top: 6px;">{{ translate_llm_factors(s.key_factors)|join(', ') }}</div>
+                    {% endif %}
+                </td>
+                <td>{{ s.created_at.strftime('%d.%m %H:%M') if s.created_at else '' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="empty">Сигналов пока нет.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

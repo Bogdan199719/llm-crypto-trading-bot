@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Торговый бот{% endblock %}</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="shell">
+    <header class="topbar">
+        <a href="/web/dashboard" class="brand">
+            <div class="brand-mark">B</div>
+            <div>
+                <div class="brand-title">Bybit Bot</div>
+                <div class="brand-subtitle">Панель управления</div>
+            </div>
+        </a>
+        <nav class="nav-links">
+            <a class="nav-link {% if request.url.path == '/web/dashboard' %}active{% endif %}" href="/web/dashboard">Обзор</a>
+            <a class="nav-link {% if '/web/dashboard/decision-flow' in request.url.path %}active{% endif %}" href="/web/dashboard/decision-flow">Решение ИИ</a>
+            <a class="nav-link {% if '/web/dashboard/signals' in request.url.path %}active{% endif %}" href="/web/dashboard/signals">Сигналы</a>
+            <a class="nav-link {% if '/web/dashboard/trades' in request.url.path %}active{% endif %}" href="/web/dashboard/trades">Сделки</a>
+            <a class="nav-link {% if '/web/dashboard/analytics' in request.url.path %}active{% endif %}" href="/web/dashboard/analytics">Аналитика</a>
+            <a class="nav-link {% if '/web/dashboard/diagnostics' in request.url.path %}active{% endif %}" href="/web/dashboard/diagnostics">Диагностика</a>
+            <a class="nav-link {% if '/web/dashboard/positions' in request.url.path %}active{% endif %}" href="/web/dashboard/positions">Позиции</a>
+            <a class="nav-link {% if '/web/dashboard/settings' in request.url.path %}active{% endif %}" href="/web/dashboard/settings">Настройки</a>
+            {% if username %}<span class="user-pill">{{ username }}</span>{% endif %}
+            <a class="nav-link" href="/web/logout">Выход</a>
+        </nav>
+    </header>
+
+    <main class="page">
+        {% block content %}{% endblock %}
+    </main>
+</div>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Сделки{% endblock %}
+{% block content %}
+<section class="table-card">
+    <div class="table-head">
+        <div>
+            <h1 class="table-title">История сделок</h1>
+            <p class="table-subtitle">Последние 50 сделок с направлением, режимом и финансовым результатом.</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr>
+                <th>Пара</th>
+                <th>Сторона</th>
+                <th>Статус</th>
+                <th>Режим</th>
+                <th>Вход</th>
+                <th>Выход</th>
+                <th>PnL</th>
+                <th>Открыта</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for t in trades %}
+            <tr>
+                <td class="mono">{{ t.symbol }}</td>
+                <td class="{% if t.side == 'BUY' %}text-success{% else %}text-danger{% endif %}">{{ t.side }}</td>
+                <td>{{ t.status }}</td>
+                <td>{{ t.mode }}</td>
+                <td class="mono">{{ '%.4f'|format(t.entry_price) }}</td>
+                <td class="mono">{% if t.exit_price is not none %}{{ '%.4f'|format(t.exit_price) }}{% else %}--{% endif %}</td>
+                <td class="mono {% if (t.pnl_usd or 0) >= 0 %}text-success{% else %}text-danger{% endif %}">{% if t.pnl_usd is not none %}{{ '%+.2f'|format(t.pnl_usd) }}{% else %}Открыта{% endif %}</td>
+                <td>{{ t.opened_at.strftime('%d.%m %H:%M') if t.opened_at else '' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="empty">Сделок пока нет.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Позиции{% endblock %}
+{% block content %}
+<section class="table-card">
+    <div class="table-head">
+        <div>
+            <h1 class="table-title">Позиции</h1>
+            <p class="table-subtitle">Открытые и закрытые позиции с уровнями стоп-лосса и тейк-профита.</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr>
+                <th>Пара</th>
+                <th>Сторона</th>
+                <th>Статус</th>
+                <th>Вход</th>
+                <th>Текущая цена</th>
+                <th>PnL</th>
+                <th>SL / TP</th>
+                <th>Режим</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for p in positions %}
+            <tr>
+                <td class="mono">{{ p.symbol }}</td>
+                <td class="{% if p.side == 'BUY' %}text-success{% else %}text-danger{% endif %}">{{ p.side }}</td>
+                <td>{% if p.is_open %}<span class="badge badge-success">Открыта</span>{% else %}<span class="badge badge-muted">Закрыта</span>{% endif %}</td>
+                <td class="mono">{{ '%.4f'|format(p.entry_price) }}</td>
+                <td class="mono">{{ '%.4f'|format(p.current_price) }}</td>
+                <td class="mono {% if p.unrealized_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ '%+.2f'|format(p.unrealized_pnl) }}</td>
+                <td class="mono">{{ '%.4f'|format(p.stop_loss) }} / {{ '%.4f'|format(p.take_profit) }}</td>
+                <td>{{ p.mode }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="empty">Позиции пока не создавались.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
